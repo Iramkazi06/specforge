@@ -34,23 +34,26 @@ interface Plan {
 // Typewriter text component
 const Typewriter = ({ text, speed = 100 }: { text: string; speed?: number }) => {
   const [display, setDisplay] = useState("");
-  useEffect(() => {
-    if (!text || display.length >= text.length) return;
+  const [index, setIndex] = useState(0);
 
-    let i = display.length;
-    const timer = setInterval(() => {
-      setDisplay((prev) => {
-        if (i >= text.length) {
-          clearInterval(timer);
-          return prev;
-        }
-        return prev + text[i];
-      });
-      i++;
+  useEffect(() => {
+    if (!text || index >= text.length) return;
+
+    const timer = setTimeout(() => {
+      setDisplay((prev) => prev + text[index]);
+      setIndex(index + 1);
     }, speed);
 
-    return () => clearInterval(timer);
-  }, [text, speed]);
+    return () => clearTimeout(timer);
+  }, [text, speed, index]);
+
+  useEffect(() => {
+    if (!text) {
+      setDisplay("");
+      setIndex(0);
+    }
+  }, [text]);
+
   return <h1 className="font-extrabold text-4xl md:text-5xl mb-4">{display}</h1>;
 };
 
