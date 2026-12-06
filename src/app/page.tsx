@@ -3,6 +3,15 @@
 import { useState, useEffect, useRef } from "react";
 import { PlanSchema, hasCreateTable } from "../../lib/plan-schema";
 
+// Supabase integration
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+const supabase = (typeof window !== 'undefined' &&
+  (window as any).createClient
+    ? (window as any).createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null);
+
 interface Plan {
   name: string;
   pitch: string;
@@ -26,12 +35,20 @@ interface Plan {
 const Typewriter = ({ text, speed = 100 }: { text: string; speed?: number }) => {
   const [display, setDisplay] = useState("");
   useEffect(() => {
-    let i = 0;
+    if (!text || display.length >= text.length) return;
+
+    let i = display.length;
     const timer = setInterval(() => {
-      setDisplay((prev) => prev + text[i]);
+      setDisplay((prev) => {
+        if (i >= text.length) {
+          clearInterval(timer);
+          return prev;
+        }
+        return prev + text[i];
+      });
       i++;
-      if (i > text.length) clearInterval(timer);
     }, speed);
+
     return () => clearInterval(timer);
   }, [text, speed]);
   return <h1 className="font-extrabold text-4xl md:text-5xl mb-4">{display}</h1>;
@@ -63,6 +80,10 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<keyof Plan>("name");
   const [isGenerating, setIsGenerating] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auth state
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   // Loader logic: show cursor blinking in bottom-right
   const [showLoader, setShowLoader] = useState(false);
@@ -134,6 +155,26 @@ export default function Home() {
     }
   };
 
+  // Supabase Auth handler
+  const handleLogin = async () => {
+    if (!supabase) return;
+
+    if (isLoggedIn) {
+      // Logout
+      await supabase.auth.signOut();
+      setIsLoggedIn(false);
+      setUserEmail(null);
+    } else {
+      // Login with magic link
+      const { error } = await supabase.auth.signInWithOtp({
+        email: "",  // Will prompt user
+      });
+      if (error) {
+        alert("Error sending login link: " + error.message);
+      }
+    }
+  };
+
   const visibleTabs = getVisibleTabs();
 
   // Compute markdown from plan result
@@ -174,6 +215,26 @@ export default function Home() {
           Turn your product ideas into structured build plans with AI
         </p>
       </div>
+
+      {/* Supabase Auth Toolbar */}
+      {typeof window !== "undefined" && (
+        <div className="mb-6">
+          <div className="flex items-center gap-2">
+            <button
+              id="login-btn"
+              className="btn-primary px-4 py-2 rounded"
+              onClick={handleLogin}
+            >
+              {!isLoggedIn ? "Login" : "Logout"}
+            </button>
+            {isLoggedIn && (
+              <span className="text-sm text-gray-600">
+                Welcome, {userEmail || "User"}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Textarea Area */}
       <div className="glass-textarea rounded-xl p-6 mb-8 shadow-lg">
